@@ -529,7 +529,8 @@
             const isDesktop = () => matchMedia("(min-aspect-ratio: 11/10) and (min-width: 768px)").matches;
 
             const hours = Math.floor(W.seconds / 3600);
-            const mins = Math.floor((W.seconds % 3600) / 60);
+            const hours_mins = Math.floor((W.seconds % 3600) / 60);
+            const mins = Math.floor(W.seconds / 60);
             const days = (W.seconds / 86400).toLocaleString("it-IT", { maximumFractionDigits: 1 });
             const brani = W.top_songs || [];
             const share = (n) => (W.total_plays ? Math.round((n / W.total_plays) * 100) : 0);
@@ -547,10 +548,10 @@
 
                 // 2. Ore di ascolto (Numero gigante a sx, testo a dx)
                 add("var(--blue)", "#fff", `
-                    <div class="col center"><div class="big" data-count="${hours}">0</div></div>
+                    <div class="col center"><div class="big" data-count="${mins}">0</div></div>
                     <div class="col">
                         <p class="sub">Hai passato</p>
-                        <h2>ore e ${mins} minuti con la tua musica</h2>
+                        <h2>minuti, sono ${hours} ore e ${hours_mins} minuti con la tua musica</h2>
                         <p class="sub">${hours >= 24 ? `Sono ${days} giorni interi, senza dormire.` : `${fmt(W.total_plays)} ascolti in totale.`}</p>
                     </div>`, null, ["#0e1060", "#2a2bd6", "#7b5cff", "#18b6ff"]);
 
