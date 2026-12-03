@@ -388,7 +388,7 @@ def get_info():
     plays = load_plays()
     play_count = 0
     for months in plays.values():
-        print(months)
+        # print(months)
         play_count += sum(months)
     info = lib.get_info(MUSIC_FOLDERS[folder] + '/' + song)
     pref = load_pref()
