@@ -351,7 +351,7 @@ def delete_song(folder, filename):
                     json.dump(pref, f, indent=2)
             # if f"{filename}" in plays:
             #     del plays[f"{filename}"]
-            #     with open(PLAYS_FILE, 'w') as f:
+            #     with open(get_plays_file(), 'w') as f:
             #         json.dump(plays, f, indent=2)
             return "OK", 200
         else:
@@ -360,36 +360,48 @@ def delete_song(folder, filename):
         return f"ERROR folder_path ({folder_path})", 500
 
 from datetime import datetime
-PLAYS_FILE = os.path.join(os.path.dirname(__file__), 'plays', f'{datetime.now().year}.json')
-def load_plays():
-    if os.path.exists(PLAYS_FILE):
-        with open(PLAYS_FILE, 'r') as f:
+def get_plays_file(year=None):
+    y = year or datetime.now().year
+    return os.path.join(os.path.dirname(__file__), 'plays', f'{y}.json')
+def load_plays(year=None):
+    path = get_plays_file(year)
+    if os.path.exists(path):
+        with open(path, 'r', encoding='utf-8') as f:
             return json.load(f)
-    else:
-        os.makedirs(os.path.dirname(PLAYS_FILE), exist_ok=True)
-        with open(PLAYS_FILE, "w", encoding="utf-8") as f:
-            f.write("{}")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write("{}")
     return {}
 @app.route('/increment_plays', methods=['POST'])
 def increment_plays():
-    song = request.form.get('song')
+    data = request.get_json()
+    folder = data.get('folder')
+    song = data.get('song')
+    
+    song = f"{folder}/{song}" # Combina folder e song per creare la chiave unica
     plays = load_plays()
+
     if song not in plays:
-        plays[song] = [0] * 12  # Initialize a list with 12 elements (one for each month)
-    plays[song][datetime.now().month - 1] += 1  # Increment the play count for the current month
-    with open(PLAYS_FILE, 'w') as f:
+        plays[song] = {}
+    month_key = datetime.now().strftime("%Y_%m")  # es. "2026_12"
+    plays[song][month_key] = plays[song].get(month_key, 0) + 1  # Increment the play count for the current month
+    
+    with open(get_plays_file(), 'w') as f:
         json.dump(plays, f, indent=2)
-    print(f"Incrementato play count per {song}: {plays[song][datetime.now().month - 1]} plays totali")
+    
+    print(f"Incrementato play count per {song}: {plays[song][month_key]} plays totali")
     return "OK", 200
 
 @app.route('/info', methods=['GET'])
 def get_info():
     folder, song = request.args.get('song').split('/')
+    folder_song = f"{folder}/{song}"
     plays = load_plays()
+    months = plays.get(folder_song, {})
+
     play_count = 0
-    for months in plays.values():
-        # print(months)
-        play_count += sum(months)
+    for count in months.values():
+        play_count += count
     info = lib.get_info(MUSIC_FOLDERS[folder] + '/' + song)
     pref = load_pref()
     return jsonify({'plays': play_count, 'info': info, 'is_pref': song in pref})
@@ -397,21 +409,12 @@ def get_info():
 @app.route('/stats', methods=['GET'])
 def get_stats():
     def load_plays_con_folder():
-        def trova_folder(database, canzone):
-            for folder, album in database.items():
-                # album è un dizionario dove le chiavi sono i titoli e i valori sono liste di canzoni
-                for titolo_album, canzoni in album.items():
-                    # print(f"Controllo se '{canzone}' in {canzoni}")
-                    if canzone in canzoni:
-                        return folder
-            return None
-        bd = get_music()
         plays = load_plays()
         plays_con_folder = {}
         for song, months in plays.items():
-                folder = trova_folder(bd, song)
-                if folder:
-                    plays_con_folder[folder + '/' + song] = sum(months)
+            folder = song.split('/')[0]
+            if folder:
+                plays_con_folder[song] = sum([count for count in months.values()])
         return plays_con_folder
     def hours_played(plays):
         total_seconds = 0.0
@@ -511,19 +514,18 @@ def get_chord():
 
 @app.route('/wrapped', methods=['GET'])
 def wrapped():
-    bd = get_music()
     plays = load_plays()
-    dove = {f: folder for folder, albums in bd.items() for tracce in albums.values() for f in tracce}
 
     brani, artisti, albums_d = [], {}, {}
     artisti_best, artisti_cover = {}, {}  # copertina (folder, file) del brano piu ascoltato per artista
     secondi = 0.0
 
     for filename, months in plays.items():
-        folder = dove.get(filename)
+        folder, song = filename.split('/')
         if not folder:
             continue
-        path = os.path.join(MUSIC_FOLDERS[folder], filename)
+        totale_plays = sum([count for count in months.values()])
+        path = os.path.join(MUSIC_FOLDERS[folder], song)
         try:
             info = lib.get_info(path)
             if "error" in info:
@@ -532,27 +534,27 @@ def wrapped():
         except Exception:
             continue
 
-        secondi += durata * sum(months)
-        brani.append({"folder": folder, "file": filename, "title": info["title"],
-                      "artist": info["artist"], "plays": sum(months)})
+        secondi += durata * totale_plays
+        brani.append({"folder": folder, "file": song, "title": info["title"],
+                      "artist": info["artist"], "plays": totale_plays})
 
         # Conta solo l'artista principale (il primo), ignorando gli artisti secondari
         nome = info["artist"].split(", ")[0].strip()
         if nome == "thasup": nome = "tha Supreme"  # correzione per l'artista tha Supreme
         if nome and nome != "Unknown Artist":
-            artisti[nome] = artisti.get(nome, 0) + sum(months)
+            artisti[nome] = artisti.get(nome, 0) + totale_plays
             # Aggiorna la copertina se questo brano e' il piu ascoltato per l'artista
-            if sum(months) > artisti_best.get(nome, 0):
-                artisti_best[nome] = sum(months)
-                artisti_cover[nome] = (folder, filename)
+            if totale_plays > artisti_best.get(nome, 0):
+                artisti_best[nome] = totale_plays
+                artisti_cover[nome] = (folder, song)
 
         if info["album"] != "Unknown Album":
             a = albums_d.setdefault(info["album"], {"name": info["album"], "plays": 0, "tracks": 0,
-                                                    "folder": folder, "file": filename, "best": 0})
-            a["plays"] += sum(months)
+                                                    "folder": folder, "file": song, "best": 0})
+            a["plays"] += totale_plays
             a["tracks"] += 1
-            if sum(months) > a["best"]:  # la copertina è quella del brano più ascoltato dell'album
-                a["best"], a["folder"], a["file"] = sum(months), folder, filename
+            if totale_plays > a["best"]:  # la copertina è quella del brano più ascoltato dell'album
+                a["best"], a["folder"], a["file"] = totale_plays, folder, song
 
     brani.sort(key=lambda s: s["plays"], reverse=True)
     top_artisti = sorted(artisti.items(), key=lambda x: x[1], reverse=True)[:5]

@@ -677,9 +677,12 @@
                     fetch('/increment_plays', {
                         method: 'POST',
                         headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded'
+                            'Content-Type': 'application/json'
                         },
-                        body: 'song=' + encodeURIComponent(currentSong.song)
+                        body: JSON.stringify({
+                            folder: currentSong.folder,
+                            song: currentSong.song
+                        })
                     })
                     .then(response => console.log('Riproduzione conteggiata'))
                     .catch(error => console.error('Errore nel conteggio:', error));
