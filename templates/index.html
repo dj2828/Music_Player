@@ -405,6 +405,10 @@
                     }
                 }
 
+                // Rimuove il listener di long_skip se presente
+                audioPlayer.removeEventListener("timeupdate", audioPlayer._skipHandler);
+                audioPlayer._skipHandler = null;
+
                 // immagine
                 let objectUrl = null;
                 const immagine = document.getElementById('cover');
@@ -527,9 +531,6 @@
                         // Crea il nuovo gestore dell'evento
                         audioPlayer._skipHandler = () => {
                             if (audioPlayer.currentTime >= skipToSec) {
-                                // Rimuove il listener prima di passare al prossimo brano
-                                audioPlayer.removeEventListener("timeupdate", audioPlayer._skipHandler);
-                                audioPlayer._skipHandler = null;
                                 nextSong();
                             }
                         };
