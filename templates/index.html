@@ -409,6 +409,9 @@
                 audioPlayer.removeEventListener("timeupdate", audioPlayer._skipHandler);
                 audioPlayer._skipHandler = null;
 
+                // per increment_plays
+                playCounted = false;
+
                 // immagine
                 let objectUrl = null;
                 const immagine = document.getElementById('cover');
@@ -655,9 +658,6 @@
 
             // conteggio riproduzioni
                 let playCounted = false;
-                audioPlayer.addEventListener('play', function() {
-                    playCounted = false;
-                });
 
                 audioPlayer.addEventListener('timeupdate', function() {
                     // Verifica se sono passati 30 secondi E se non abbiamo ancora contato la riproduzione
